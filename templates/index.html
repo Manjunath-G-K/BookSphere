@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookSphere | Smart Library</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #10B981; 
+            --bg: #F0F4F8;
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --text: #1F2937;
+            --card-bg: white;
+            --input-bg: white;
+        }
+
+        [data-theme="dark"] {
+            --primary: #34D399;
+            --bg: #111827;
+            --glass-bg: rgba(31, 41, 55, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text: #F9FAFB;
+            --card-bg: #1F2937;
+            --input-bg: #374151;
+        }
+
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; min-height: 100vh; transition: background 0.3s; }
+        
+        .sidebar { width: 320px; background: var(--glass-bg); backdrop-filter: blur(10px); border-right: 1px solid var(--glass-border); padding: 2rem; display: flex; flex-direction: column; gap: 1.5rem; position: fixed; height: 100vh; overflow-y: auto;}
+        .main-content { margin-left: 360px; padding: 2rem; flex: 1; }
+        
+        h2, h3 { margin: 0; }
+        
+        input, select, button { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text); font-family: inherit; margin-top: 5px; box-sizing: border-box;}
+        button { background: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;}
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        button:disabled { background: #9CA3AF; cursor: not-allowed; transform: none; }
+        .toggle-link { background: none; color: var(--primary); border: none; font-weight: normal; margin-top: 0; padding: 5px; font-size: 0.9rem;}
+        .toggle-link:hover { text-decoration: underline; background: none; color: var(--primary); transform: none;}
+        
+        .student-card { background: linear-gradient(135deg, var(--primary), #059669); color: white; padding: 1.5rem; border-radius: 16px; box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2); }
+        .karma-badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 8px; font-size: 0.85rem; float: right; font-weight: 600;}
+        .borrow-list { list-style: none; padding: 0; margin: 10px 0 0 0; }
+        .borrow-list li { background: var(--card-bg); padding: 12px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--glass-border); flex-wrap: wrap; gap: 5px;}
+        .btn-small { width: auto; padding: 6px 12px; margin: 0; font-size: 0.8rem; background: #EF4444; }
+        .btn-renew { background: #3B82F6; }
+        .btn-reserve { background: #F59E0B; }
+        
+        .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem; }
+        .book-card { background: var(--glass-bg); backdrop-filter: blur(5px); padding: 1.5rem; border-radius: 16px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; justify-content: space-between;}
+        .category-pill { font-size: 0.7rem; text-transform: uppercase; background: rgba(16, 185, 129, 0.1); color: var(--primary); padding: 4px 8px; border-radius: 8px; font-weight: bold; width: fit-content; margin-bottom: 10px;}
+        .mood-tag { display: block; margin-top: 10px; font-size: 0.8rem; color: #6B7280; }
+
+        .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .theme-toggle { background: transparent; border: 1px solid var(--text); color: var(--text); width: auto; padding: 8px 16px; border-radius: 20px;}
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2 style="color: var(--primary);">BookSphere</h2>
+    
+    <div id="login-section">
+        <label style="font-weight: 600; font-size: 0.9rem;">Student Login</label>
+        <input type="text" id="login-id" placeholder="Student ID (e.g., UBDT-001)">
+        <input type="password" id="login-pass" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <button class="toggle-link" onclick="toggleAuthMode()">Need an account? Register here</button>
+    </div>
+
+    <div id="register-section" style="display: none;">
+        <label style="font-weight: 600; font-size: 0.9rem;">Register Account</label>
+        <input type="text" id="reg-id" placeholder="Student ID">
+        <input type="text" id="reg-name" placeholder="Full Name">
+        <input type="password" id="reg-pass" placeholder="Password (Min 6 chars)">
+        <button onclick="register()">Create Profile</button>
+        <button class="toggle-link" onclick="toggleAuthMode()">Already registered? Log in</button>
+    </div>
+
+    <div id="profile-section" style="display: none;">
+        <div class="student-card">
+            <span class="karma-badge">Trust: <span id="s-trust">--</span></span>
+            <h3 id="s-name" style="margin-bottom: 5px;">--</h3>
+            <p style="margin:0; font-size: 0.85rem; opacity: 0.9;">Total Fines: ₹<span id="s-fines">--</span></p>
+            <p style="margin:5px 0 0 0; font-size: 0.75rem; opacity: 0.8;">Top Category: <span id="s-category">--</span></p>
+        </div>
+
+        <h3 style="font-size: 1rem; margin-top: 10px;">My Active Borrows</h3>
+        <ul class="borrow-list" id="borrow-list"></ul>
+        <button onclick="logout()" style="background: transparent; color: var(--text); border: 1px solid var(--glass-border);">Logout Session</button>
+    </div>
+
+    <hr style="border: 0; height: 1px; background: var(--glass-border); width: 100%;">
+
+    <div>
+        <label style="font-weight: 600; font-size: 0.9rem;">Quick Search</label>
+        <input type="text" id="search" placeholder="Title or Author...">
+    </div>
+    <div>
+        <label style="font-weight: 600; font-size: 0.9rem;">Category</label>
+        <select id="category-filter">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.category }}">{{ cat.category }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label style="font-weight: 600; font-size: 0.9rem;">Reading Mood</label>
+        <select id="mood-filter">
+            <option value="">Any Mood</option>
+            {% for m in moods %}
+            <option value="{{ m.mood_tag }}">{{ m.mood_tag }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<div class="main-content">
+    <div class="header-actions">
+        <h1>Library Catalog</h1>
+        <button class="theme-toggle" onclick="toggleTheme()">🌗 Toggle Theme</button>
+    </div>
+    <div class="book-grid" id="book-grid">
+    </div>
+</div>
+
+<script>
+    let currentStudentId = null;
+
+    function toggleAuthMode() {
+        const loginSec = document.getElementById('login-section');
+        const regSec = document.getElementById('register-section');
+        if(loginSec.style.display === 'none') {
+            loginSec.style.display = 'block';
+            regSec.style.display = 'none';
+        } else {
+            loginSec.style.display = 'none';
+            regSec.style.display = 'block';
+        }
+    }
+
+    function initTheme() {
+        if(localStorage.getItem('theme') === 'dark') {
+            document.body.setAttribute('data-theme', 'dark');
+        }
+    }
+
+    function toggleTheme() {
+        if(document.body.getAttribute('data-theme') === 'dark') {
+            document.body.removeAttribute('data-theme');
+            localStorage.setItem('theme', 'light');
+        } else {
+            document.body.setAttribute('data-theme', 'dark');
+            localStorage.setItem('theme', 'dark');
+        }
+    }
+
+    async function loadBooks() {
+        const cat = document.getElementById('category-filter').value;
+        const mood = document.getElementById('mood-filter').value;
+        const q = document.getElementById('search').value;
+
+        const res = await fetch(`/api/books?category=${cat}&mood=${mood}&q=${q}`);
+        const books = await res.json();
+        const grid = document.getElementById('book-grid');
+        grid.innerHTML = '';
+        
+        books.forEach(b => {
+            const btn = b.available 
+                ? `<button onclick="borrowBook(${b.id})">Borrow Book</button>` 
+                : `<button class="btn-reserve" onclick="reserveBook(${b.id})">Reserve Book</button>`;
+                
+            grid.innerHTML += `
+                <div class="book-card">
+                    <div>
+                        <div class="category-pill">${b.category}</div>
+                        <h3 style="margin:0 0 5px 0; font-size: 1.1rem;">${b.title}</h3>
+                        <p style="color: #6B7280; font-size: 0.9rem; margin: 0;">${b.author}</p>
+                        <span class="mood-tag">✨ ${b.mood_tag}</span>
+                    </div>
+                    ${btn}
+                </div>
+            `;
+        });
+    }
+
+    async function register() {
+        const id = document.getElementById('reg-id').value;
+        const name = document.getElementById('reg-name').value;
+        const password = document.getElementById('reg-pass').value;
+
+        const res = await fetch('/api/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ student_id: id, name: name, password: password })
+        });
+        
+        const data = await res.json();
+        if(res.ok) {
+            alert(data.message);
+            toggleAuthMode();
+            document.getElementById('login-id').value = id; 
+        } else {
+            alert(data.error);
+        }
+    }
+
+    async function login() {
+        const id = document.getElementById('login-id').value;
+        const password = document.getElementById('login-pass').value;
+
+        const loginRes = await fetch('/api/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ student_id: id, password: password })
+        });
+
+        if(!loginRes.ok) {
+            const errData = await loginRes.json();
+            
+            if (errData.error === "not_found") {
+                const wantToRegister = confirm("Student ID not found in the system. Would you like to register this ID now?");
+                if (wantToRegister) {
+                    toggleAuthMode();
+                    document.getElementById('reg-id').value = id; 
+                }
+                return;
+            } else {
+                return alert(errData.message || errData.error);
+            }
+        }
+
+        const res = await fetch(`/api/student/${id}`);
+        if(res.ok) {
+            currentStudentId = id;
+            const data = await res.json();
+            
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('register-section').style.display = 'none';
+            document.getElementById('profile-section').style.display = 'block';
+            
+            document.getElementById('s-name').innerText = data.student.name;
+            document.getElementById('s-trust').innerText = data.student.trust_score;
+            document.getElementById('s-fines').innerText = data.student.total_fines;
+            document.getElementById('s-category').innerText = data.favorite_category;
+            
+            const list = document.getElementById('borrow-list');
+            list.innerHTML = '';
+            if(data.borrows.length === 0) list.innerHTML = '<p style="font-size:0.8rem; color:#6B7280;">No active borrows.</p>';
+
+            data.borrows.forEach(b => {
+                const renewBtn = !b.renewed ? `<button class="btn-small btn-renew" onclick="renewBook(${b.transaction_id})">Renew</button>` : '';
+                list.innerHTML += `
+                    <li>
+                        <div style="width: 100%;">
+                            <strong style="font-size: 0.9rem;">${b.title}</strong><br>
+                            <small style="color: #EF4444;">Due: ${b.due_date}</small>
+                        </div>
+                        <div style="display: flex; gap: 5px; margin-top: 5px;">
+                            ${renewBtn}
+                            <button class="btn-small" onclick="returnBook(${b.transaction_id})">Return</button>
+                        </div>
+                    </li>
+                `;
+            });
+        }
+    }
+
+    function logout() {
+        currentStudentId = null;
+        document.getElementById('login-id').value = '';
+        document.getElementById('login-pass').value = '';
+        document.getElementById('login-section').style.display = 'block';
+        document.getElementById('profile-section').style.display = 'none';
+    }
+
+    async function borrowBook(bookId) {
+        if(!currentStudentId) return alert("Please access your student portal first!");
+        
+        const res = await fetch('/api/borrow', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ student_id: currentStudentId, book_id: bookId })
+        });
+
+        if(res.ok) {
+            loadBooks();
+            loginProfileRefresh(); 
+        } else {
+            const data = await res.json();
+            alert(data.error || "Error borrowing book.");
+        }
+    }
+
+    async function reserveBook(bookId) {
+        if(!currentStudentId) return alert("Please access your student portal first!");
+        
+        const res = await fetch('/api/reserve', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ student_id: currentStudentId, book_id: bookId })
+        });
+
+        const data = await res.json();
+        alert(data.message || data.error);
+    }
+
+    async function renewBook(transactionId) {
+        const res = await fetch('/api/renew', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ transaction_id: transactionId })
+        });
+        
+        const data = await res.json();
+        if(res.ok) {
+            alert(`Book renewed! New due date is ${data.new_due_date}`);
+            loginProfileRefresh();
+        } else {
+            alert(data.error);
+        }
+    }
+
+    async function returnBook(transactionId) {
+        const res = await fetch('/api/return', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ transaction_id: transactionId })
+        });
+        const data = await res.json();
+        
+        let msg = `Book Returned Successfully!\n\n`;
+        if(data.fine > 0) {
+            msg += `Late Fine Incurred: ₹${data.fine}\n`;
+            msg += `Trust Score Penalty: ${data.trust_change} pts`;
+        } else {
+            msg += `Returned on time! Trust Score Reward: +${data.trust_change} pts`;
+        }
+        
+        alert(msg);
+        loadBooks();
+        loginProfileRefresh(); 
+    }
+
+    async function loginProfileRefresh() {
+        const passwordInput = document.getElementById('login-pass').value;
+        if(currentStudentId && passwordInput) {
+             login();
+        }
+    }
+
+    document.getElementById('search').addEventListener('input', loadBooks);
+    document.getElementById('category-filter').addEventListener('change', loadBooks);
+    document.getElementById('mood-filter').addEventListener('change', loadBooks);
+
+    initTheme();
+    loadBooks();
+</script>
+
+</body>
+</html>
